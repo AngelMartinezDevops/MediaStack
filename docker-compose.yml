@@ -1,0 +1,179 @@
+---
+# Media Stack - Sonarr, Radarr, Jellyseerr
+
+services:
+  # =============================================================================
+  # MEDIA MANAGERS
+  # =============================================================================
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    restart: unless-stopped
+    user: "1001:1000"
+    environment:
+      - PUID=1001
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - /mnt/data/MediaStack/sonarr/config:/config
+      - /mnt/media/Series:/tv
+      - /mnt/media/Downloads:/downloads
+    ports:
+      - "8989:8989"
+    networks:
+      - media_stack
+    depends_on:
+      - qbittorrent
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    restart: unless-stopped
+    user: "1001:1000"
+    environment:
+      - PUID=1001
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - /mnt/data/MediaStack/radarr/config:/config
+      - /mnt/media/Cine:/movies
+      - /mnt/media/Downloads:/downloads
+    ports:
+      - "7878:7878"
+    networks:
+      - media_stack
+
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    restart: unless-stopped
+    user: "1001:1000"
+    environment:
+      - PUID=1001
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - /mnt/data/MediaStack/bazarr/config:/config
+      - /mnt/media/Series:/tv
+      - /mnt/media/Cine:/movies
+    ports:
+      - "6767:6767"
+    networks:
+      - media_stack
+    depends_on:
+      - sonarr
+
+  # =============================================================================
+  # INDEXADORES
+  # =============================================================================
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    user: "1001:1000"
+    environment:
+      - PUID=1001
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - /mnt/data/MediaStack/prowlarr/config:/config
+    ports:
+      - "9696:9696"
+    networks:
+      - media_stack
+    depends_on:
+      - tor
+
+  jackett:
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: jackett
+    restart: unless-stopped
+    user: "1001:1000"
+    environment:
+      - PUID=1001
+      - PGID=1000
+      - TZ=Europe/Madrid
+    volumes:
+      - /mnt/data/MediaStack/jackett/config:/config
+    ports:
+      - "9117:9117"
+    networks:
+      - media_stack
+    depends_on:
+      - tor
+      - flaresolverr
+
+  # =============================================================================
+  # PROXY & SECURITY
+  # =============================================================================
+  tor:
+    image: dperson/torproxy:latest
+    container_name: tor
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Madrid
+    ports:
+      - "9050:9050"
+    networks:
+      - media_stack
+    command: -p 9050
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Madrid
+      - LOG_LEVEL=info
+    ports:
+      - "8191:8191"
+    networks:
+      - media_stack
+
+  # =============================================================================
+  # DOWNLOADS
+  # =============================================================================
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    restart: unless-stopped
+    user: "1001:1000"
+    environment:
+      - PUID=1001
+      - PGID=1000
+      - TZ=Europe/Madrid
+      - WEBUI_PORT=8080
+    volumes:
+      - /mnt/data/MediaStack/qbittorrent/config:/config
+      - /mnt/media/Downloads:/downloads
+    ports:
+      - "8080:8080"
+      - "6881:6881"
+      - "6881:6881/udp"
+    networks:
+      - media_stack
+
+  # =============================================================================
+  # REQUEST INTERFACE
+  # =============================================================================
+  jellyseerr:
+    image: fallenbagel/jellyseerr:latest
+    container_name: jellyseerr
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=debug
+      - TZ=Europe/Madrid
+      - NODE_ENV=production
+    volumes:
+      - /mnt/data/MediaStack/jellyseerr/config:/app/config
+    ports:
+      - "5055:5055"
+    networks:
+      - media_stack
+    depends_on:
+      - sonarr
+      - radarr
+
+networks:
+  media_stack:
+    driver: bridge
